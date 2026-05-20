@@ -1,0 +1,21 @@
+# Segredos e Configurações Locais (NUNCA SUBIR)
+.env
+.env.local
+
+# Dependências
+node_modules/
+/backend/node_modules/
+/ai-gateway/node_modules/
+/frontend/node_modules/
+
+# Builds e Arquivos Compilados
+dist/
+build/
+*.log
+
+# Dados Locais e Documentos de Teste
+/ai-gateway/docs/*.pdf
+
+# Sistema Operacional
+.DS_Store
+Thumbs.db

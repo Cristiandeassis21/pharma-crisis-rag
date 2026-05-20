@@ -1,0 +1,95 @@
+version: '3.8'
+
+services:
+  # 1ª INSTÂNCIA: BANCO DE DADOS RELACIONAL (Logs de Auditoria)
+  postgres-relational:
+    image: postgres:16
+    container_name: pharma_postgres_relational
+    environment:
+      POSTGRES_USER: pharma_admin
+      POSTGRES_PASSWORD: relational_password
+      POSTGRES_DB: pharma_logs_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_relational_data:/var/lib/postgresql/data
+    networks:
+      - pharma_network
+
+  # 2ª INSTÂNCIA: BANCO DE DADOS VETORIAL (Postgres com extensão pgvector)
+  postgres-vector:
+    image: pgvector/pgvector:pg16
+    container_name: pharma_postgres_vector
+    environment:
+      POSTGRES_USER: pharma_vector_user
+      POSTGRES_PASSWORD: vector_password
+      POSTGRES_DB: pharma_vector_db
+    ports:
+      - "5433:5432" # Expõe na porta 5433 do seu PC para não conflitar com o relacional
+    volumes:
+      - pg_vector_data:/var/lib/postgresql/data
+    networks:
+      - pharma_network
+
+  # 3ª INSTÂNCIA: GATEWAY DE IA (TypeScript + LangChain)
+  ai-gateway:
+    build: ./ai-gateway
+    container_name: pharma_ai_gateway
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./ai-gateway:/app
+      - /app/node_modules
+    environment:
+      - PORT=8001
+      - VECTOR_DB_URL=${VECTOR_DB_URL}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+    depends_on:
+      - postgres-vector
+    networks:
+      - pharma_network
+
+  # 4ª INSTÂNCIA: BACKEND CORPORATIVO (TypeScript API)
+  backend-api:
+    build: ./backend
+    container_name: pharma_backend_api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - /app/node_modules # Evita que a pasta node_modules local sobrescreva a do container
+    environment:
+      - PORT=8000
+      - DATABASE_URL=${DATABASE_URL}
+      - AI_GATEWAY_URL=http://ai-gateway:8001
+    depends_on:
+      - postgres-relational
+      - ai-gateway
+    networks:
+      - pharma_network
+
+  # 5ª INSTÂNCIA: FRONTEND (Interface de Usuário)
+  frontend:
+    build: ./frontend
+    container_name: pharma_frontend_app
+    ports:
+      - "8003:8003"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - BACKEND_URL=http://backend-api:8000
+    depends_on:
+      - backend-api
+    networks:
+      - pharma_network
+
+# Redes de Comunicação Isola o ambiente
+networks:
+  pharma_network:
+    driver: bridge
+
+# Volumes para não perder os dados dos bancos ao reiniciar o Docker
+volumes:
+  pg_relational_data:
+  pg_vector_data:
